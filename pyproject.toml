@@ -1,0 +1,15 @@
+[project]
+name = "rag-document-search"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fonttools>=4.69.1",
+    "httpx>=0.28.0",
+    "numpy>=2.5.5",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.10",
+    "pymupdf>=1.26.0",
+    "sentence-transformers>=5.0.0",
+    "streamlit>=1.68.0",
+    "torch>=2.16.0",
+]
