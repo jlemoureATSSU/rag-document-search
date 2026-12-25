@@ -52,7 +52,8 @@ class LocalLLM:
                     "role": "system",
                     "content": (
                         "Rewrite the latest user question as a standalone search query "
-                        "for a document. Resolve pronouns and references using the conversation. "
+                        "for the uploaded documents. Resolve pronouns and references using the conversation. "
+                        "Keep names, titles, and other distinctive terms from the conversation. "
                         "Return only the search query."
                     ),
                 },
@@ -93,12 +94,13 @@ class LocalLLM:
             {
                 "role": "system",
                 "content": (
-                    "You answer questions about one uploaded document. "
-                    "Use the provided excerpts as the source of truth. "
-                    "Use the recent conversation only to understand follow-up questions. "
-                    "If the question is about a specific person, job, or section, use only the excerpts about that topic. "
-                    "If the excerpts do not contain the answer, say that you cannot find it in the document. "
-                    "Keep the answer concise and mention page or chapter details when they help."
+                    "You answer questions about the uploaded documents. "
+                    "Use only the provided excerpts. Do not add facts from outside knowledge. "
+                    "Use the recent conversation only to understand follow-up questions, then answer from the current excerpts. "
+                    "If the question asks for a list, include every matching item found in the excerpts. "
+                    "If the question is about a specific person, job, file, or section, use only the excerpts about that topic. "
+                    "If the excerpts do not contain the answer, say that you cannot find it in the documents. "
+                    "Mention filename, page, or chapter details when they help."
                 ),
             }
         ]

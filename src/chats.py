@@ -18,7 +18,7 @@ def list_chats() -> list[dict]:
                   c.updated_at,
                   count(m.id) AS message_count
                 FROM chats c
-                JOIN documents d ON d.id = c.document_id
+                LEFT JOIN documents d ON d.id = c.document_id
                 LEFT JOIN messages m ON m.chat_id = c.id
                 GROUP BY c.id, d.filename
                 ORDER BY c.updated_at DESC
@@ -30,7 +30,7 @@ def list_chats() -> list[dict]:
             "id": row[0],
             "document_id": row[1],
             "title": row[2],
-            "filename": row[3],
+            "filename": row[3] or "All documents",
             "updated_at": row[4],
             "message_count": row[5],
         }
@@ -45,7 +45,7 @@ def get_chat(chat_id: int) -> dict | None:
                 """
                 SELECT c.id, c.document_id, c.title, d.filename, d.page_count
                 FROM chats c
-                JOIN documents d ON d.id = c.document_id
+                LEFT JOIN documents d ON d.id = c.document_id
                 WHERE c.id = %s
                 """,
                 (chat_id,),
@@ -57,25 +57,28 @@ def get_chat(chat_id: int) -> dict | None:
         "id": row[0],
         "document_id": row[1],
         "title": row[2],
-        "filename": row[3],
+        "filename": row[3] or "All documents",
         "page_count": row[4],
     }
 
 
-def next_chat_title(document_id: int, base_title: str) -> str:
+def next_chat_title(document_id: int | None, base_title: str) -> str:
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                "SELECT count(*) FROM chats WHERE document_id = %s",
-                (document_id,),
-            )
+            if document_id is None:
+                cur.execute("SELECT count(*) FROM chats WHERE document_id IS NULL")
+            else:
+                cur.execute(
+                    "SELECT count(*) FROM chats WHERE document_id = %s",
+                    (document_id,),
+                )
             existing = int(cur.fetchone()[0])
     if existing == 0:
         return base_title
     return f"{base_title} ({existing + 1})"
 
 
-def create_chat(document_id: int, title: str) -> dict:
+def create_chat(document_id: int | None, title: str) -> dict:
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(

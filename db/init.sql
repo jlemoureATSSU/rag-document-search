@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS chunks (
   page_end      INT,
   chapter       TEXT,
   content       TEXT NOT NULL,
+  content_tsv   tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
   embedding     VECTOR(384) NOT NULL,  -- must match the embedding model's output size
   model         TEXT NOT NULL,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -30,7 +31,7 @@ CREATE INDEX IF NOT EXISTS chunks_document_id
 
 CREATE TABLE IF NOT EXISTS chats (
   id            BIGSERIAL PRIMARY KEY,
-  document_id   BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  document_id   BIGINT REFERENCES documents(id) ON DELETE CASCADE,
   title         TEXT NOT NULL,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()

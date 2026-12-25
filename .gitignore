@@ -10,6 +10,8 @@ __pycache__/
 data/uploads/
 !data/uploads/.gitkeep
 
+eval/questions.json
+
 # Local database backups
 backups/
 *.dump

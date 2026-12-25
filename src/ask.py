@@ -5,6 +5,7 @@ import argparse
 from src.chats import add_message, get_chat, list_messages
 from src.embedder import TextEmbedder
 from src.llm import LocalLLM
+from src.reranker import ChunkReranker
 from src.search import search_chunks
 
 
@@ -18,7 +19,7 @@ def _source_payload(excerpts: list[dict]) -> list[dict]:
             "page_end": row["page_end"],
             "chapter": row["chapter"],
             "content": row["content"],
-            "similarity": row["similarity"],
+            "score": row["score"],
         }
         for row in excerpts
     ]
@@ -30,6 +31,7 @@ def ask_question(
     document_id: int | None = None,
     history: list[dict] | None = None,
     embedder: TextEmbedder | None = None,
+    reranker: ChunkReranker | None = None,
 ) -> dict:
     llm = LocalLLM()
     if not llm.is_available():
@@ -51,10 +53,12 @@ def ask_question(
         top_k=top_k,
         document_id=document_id,
         embedder=embedder,
+        reranker=reranker,
+        mode="hybrid",
     )
     if not excerpts:
         return {
-            "answer": "No matching passages were found in this document.",
+            "answer": "No matching passages were found in the uploaded documents.",
             "excerpts": [],
             "search_query": search_query,
         }
@@ -68,6 +72,7 @@ def ask_in_chat(
     question: str,
     top_k: int = 5,
     embedder: TextEmbedder | None = None,
+    reranker: ChunkReranker | None = None,
 ) -> dict:
     chat = get_chat(chat_id)
     if chat is None:
@@ -80,6 +85,7 @@ def ask_in_chat(
         document_id=chat["document_id"],
         history=history,
         embedder=embedder,
+        reranker=reranker,
     )
     add_message(chat_id, "user", question)
     add_message(chat_id, "assistant", result["answer"], sources=_source_payload(result["excerpts"]))
@@ -101,7 +107,7 @@ def main() -> None:
             location = row["filename"]
             if row["page_start"]:
                 location += f" p.{row['page_start']}"
-            print(f"  - {row['similarity']:.4f}  {location}")
+            print(f"  - {row['score']:.4f}  {location}")
 
 
 if __name__ == "__main__":
