@@ -10,6 +10,7 @@ from src.search import list_documents, search_chunks
 
 QUESTIONS_PATH = Path(__file__).resolve().parent.parent / "eval" / "questions.json"
 EVAL_KS = (5, 10)
+EVAL_MODES = ("dense", "lexical", "hybrid")
 
 
 def load_questions(path: Path = QUESTIONS_PATH) -> list[dict]:
@@ -47,8 +48,8 @@ def evaluate_mode(
     reranker: ChunkReranker | None,
     filename_to_id: dict[str, int],
     retrieve_k: int,
-) -> dict[int, float]:
-    hits = {k: 0 for k in EVAL_KS}
+) -> dict[int, set[str]]:
+    hits = {k: set() for k in EVAL_KS}
     for question in questions:
         document_name = question.get("document")
         document_id = None
@@ -65,25 +66,38 @@ def evaluate_mode(
             reranker=reranker,
             mode=mode,
         )
+        question_id = question.get("id") or question["question"]
         for k in EVAL_KS:
             if hit_at_k(results, question, k):
-                hits[k] += 1
+                hits[k].add(question_id)
 
-    total = len(questions)
-    return {k: hits[k] / total for k in EVAL_KS}
+    return hits
+
+
+def recall_scores(hits: dict[int, set[str]], question_count: int) -> dict[int, float]:
+    return {k: len(hits[k]) / question_count for k in EVAL_KS}
 
 
 def print_table(scores: dict[str, dict[int, float]], question_count: int) -> None:
     print(f"\nRetrieval eval · {question_count} questions\n")
     print(f"{'mode':<10} {'recall@5':>10} {'recall@10':>10}")
-    for mode in ("dense", "hybrid"):
-        print(
-            f"{mode:<10} {scores[mode][5]:>10.3f} {scores[mode][10]:>10.3f}"
-        )
+    for mode in EVAL_MODES:
+        print(f"{mode:<10} {scores[mode][5]:>10.3f} {scores[mode][10]:>10.3f}")
+
+
+def print_k5_differences(hits: dict[str, dict[int, set[str]]]) -> None:
+    dense = hits["dense"][5]
+    lexical = hits["lexical"][5]
+    hybrid = hits["hybrid"][5]
+    print("\nRecall@5 differences")
+    print(f"lexical only: {', '.join(sorted(lexical - dense)) or 'none'}")
+    print(f"dense only: {', '.join(sorted(dense - lexical)) or 'none'}")
+    print(f"hybrid recovers from dense: {', '.join(sorted(hybrid - dense)) or 'none'}")
+    print(f"hybrid drops from dense: {', '.join(sorted(dense - hybrid)) or 'none'}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compare dense and hybrid retrieval recall.")
+    parser = argparse.ArgumentParser(description="Compare dense, lexical, and hybrid retrieval recall.")
     parser.add_argument(
         "--questions",
         type=Path,
@@ -101,25 +115,20 @@ def main() -> None:
     reranker = ChunkReranker()
     retrieve_k = max(EVAL_KS)
 
-    scores = {
-        "dense": evaluate_mode(
+    hits = {
+        mode: evaluate_mode(
             questions,
-            mode="dense",
+            mode=mode,
             embedder=embedder,
-            reranker=None,
+            reranker=reranker if mode == "hybrid" else None,
             filename_to_id=filename_to_id,
             retrieve_k=retrieve_k,
-        ),
-        "hybrid": evaluate_mode(
-            questions,
-            mode="hybrid",
-            embedder=embedder,
-            reranker=reranker,
-            filename_to_id=filename_to_id,
-            retrieve_k=retrieve_k,
-        ),
+        )
+        for mode in EVAL_MODES
     }
+    scores = {mode: recall_scores(hits[mode], len(questions)) for mode in EVAL_MODES}
     print_table(scores, len(questions))
+    print_k5_differences(hits)
 
 
 if __name__ == "__main__":

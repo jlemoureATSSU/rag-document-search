@@ -78,12 +78,15 @@ Keep a local `eval/questions.json` file. It's gitignored because questions will 
 uv run python -m src.eval
 ```
 
-On a 32-question local set:
+Example from a 32-question local set:
 
 | mode | recall@5 | recall@10 |
 |---|---|---|
 | dense | 0.938 | 0.969 |
+| lexical | 0.781 | 0.781 |
 | hybrid | 0.969 | 0.969 |
+
+Lexical recall is often lower on paraphrased questions, while hybrid retrieval adds exact names and terms that embeddings rank further down.
 
 ## Database
 
